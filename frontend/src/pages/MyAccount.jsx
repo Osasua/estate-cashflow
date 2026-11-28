@@ -41,6 +41,7 @@ export default function MyAccount() {
   // Payment Modal State
   const [showPayModal, setShowPayModal] = useState(false);
   const [selectedBill, setSelectedBill] = useState(null);
+  const [bulkIds, setBulkIds] = useState([]);
   const [paymentEmail, setPaymentEmail] = useState(user?.email || '');
   const [paymentLoading, setPaymentLoading] = useState(false);
 
@@ -88,6 +89,19 @@ export default function MyAccount() {
 
   const handlePayClick = (bill) => {
     setSelectedBill(bill);
+    setBulkIds([]);
+    setPaymentEmail(user?.email || '');
+    setPaymentError('');
+    setShowPayModal(true);
+  };
+
+  // "Pay All at Once": one Paystack transaction covering every outstanding
+  // bill in the current view; the backend allocates it oldest-first.
+  const startBulkPay = () => {
+    const bills = (data?.occasions || []).filter((o) => o.outstanding > 0);
+    if (bills.length < 2) return;
+    setSelectedBill(null);
+    setBulkIds(bills.map((o) => o.id));
     setPaymentEmail(user?.email || '');
     setPaymentError('');
     setShowPayModal(true);
@@ -99,10 +113,10 @@ export default function MyAccount() {
       return;
     }
 
-    // CRITICAL FIX: Send the contribution ID (selectedBill.id), not member_id
-    const contributionId = selectedBill.id;
-    
-    if (!contributionId) {
+    const isBulk = !selectedBill && bulkIds.length > 0;
+    const contributionId = selectedBill?.id;
+
+    if (!isBulk && !contributionId) {
       setPaymentError('Unable to identify the bill. Please refresh and try again.');
       return;
     }
@@ -113,12 +127,18 @@ export default function MyAccount() {
     try {
       const response = await api('/payments/initialize', {
         method: 'POST',
-        body: {
-          contribution_id: contributionId, // This is what the webhook needs to update the correct bill!
-          amount: selectedBill.outstanding,
-          email: paymentEmail,
-          reference: `ESTATE-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-        }
+        body: isBulk
+          ? {
+              contribution_ids: bulkIds,
+              amount: (data?.occasions || []).filter((o) => o.outstanding > 0).reduce((s, o) => s + o.outstanding, 0),
+              email: paymentEmail,
+            }
+          : {
+              contribution_id: contributionId, // This is what the webhook needs to update the correct bill!
+              amount: selectedBill.outstanding,
+              email: paymentEmail,
+              reference: `ESTATE-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+            }
       });
 
       window.location.href = response.authorization_url;
@@ -498,6 +518,24 @@ export default function MyAccount() {
             Your bill and payment status per {isOccasion ? 'activation' : 'month'}
           </p>
         </div>
+        {(() => {
+          const outBills = (occasions || []).filter((o) => o.outstanding > 0);
+          const outTotal = outBills.reduce((s, o) => s + o.outstanding, 0);
+          if (outBills.length < 2) return null;
+          return (
+            <div style={{ margin: '12px 28px', padding: '12px 16px', background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: '10px', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '0.9rem', color: '#3730a3', fontWeight: '600' }}>
+                💳 {outBills.length} outstanding bills totalling ₦{outTotal.toLocaleString()} — settle them in one payment.
+              </span>
+              <button
+                onClick={startBulkPay}
+                style={{ padding: '8px 16px', background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 2px 6px rgba(79, 70, 229, 0.35)' }}
+              >
+                Pay All at Once
+              </button>
+            </div>
+          );
+        })()}
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
@@ -631,30 +669,45 @@ export default function MyAccount() {
       </div>
 
       {/* Payment Modal Overlay */}
-      {showPayModal && selectedBill && (
+      {showPayModal && (selectedBill || bulkIds.length > 0) && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.5)', display: 'flex',
           alignItems: 'center', justifyContent: 'center', zIndex: 1000,
           backdropFilter: 'blur(4px)'
-        }} onClick={() => setShowPayModal(false)}>
+        }} onClick={() => { setShowPayModal(false); setBulkIds([]); }}>
           <div onClick={e => e.stopPropagation()} style={{
             background: 'white', borderRadius: '16px', padding: '32px',
             width: '90%', maxWidth: '480px', boxShadow: '0 20px 40px rgba(0,0,0,0.2)'
           }}>
             <h3 style={{ margin: '0 0 24px 0', fontSize: '1.5rem', fontWeight: '700', color: '#111827' }}>
-              💳 Pay Outstanding Bill
+              {selectedBill ? '💳 Pay Outstanding Bill' : '💳 Pay All Outstanding Bills'}
             </h3>
 
             <div style={{ marginBottom: '24px', padding: '16px', background: '#f9fafb', borderRadius: '12px' }}>
-              <div style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '4px' }}>Period</div>
-              <div style={{ fontSize: '1.1rem', fontWeight: '600', color: '#111827', marginBottom: '12px' }}>
-                {selectedBill.label}
-              </div>
-              <div style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '4px' }}>Amount Due</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: '700', color: '#e11d48' }}>
-                ₦{selectedBill.outstanding?.toLocaleString()}
-              </div>
+              {selectedBill ? (
+                <>
+                  <div style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '4px' }}>Period</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: '600', color: '#111827', marginBottom: '12px' }}>
+                    {selectedBill.label}
+                  </div>
+                  <div style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '4px' }}>Amount Due</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: '700', color: '#e11d48' }}>
+                    ₦{selectedBill.outstanding?.toLocaleString()}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '4px' }}>Bills</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: '600', color: '#111827', marginBottom: '12px' }}>
+                    {bulkIds.length} outstanding bills — applied oldest first
+                  </div>
+                  <div style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '4px' }}>Total Due</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: '700', color: '#e11d48' }}>
+                    ₦{(data?.occasions || []).filter((o) => o.outstanding > 0).reduce((s, o) => s + o.outstanding, 0).toLocaleString()}
+                  </div>
+                </>
+              )}
             </div>
 
             <div style={{ marginBottom: '24px' }}>
@@ -687,7 +740,7 @@ export default function MyAccount() {
 
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
               <button
-                onClick={() => setShowPayModal(false)}
+                onClick={() => { setShowPayModal(false); setBulkIds([]); }}
                 style={{
                   padding: '12px 24px', background: '#f3f4f6', color: '#374151',
                   border: 'none', borderRadius: '8px', fontWeight: '600', cursor: 'pointer'
