@@ -5,6 +5,7 @@ const express = require('express');
 const { frontendUrl } = require('../frontend-url');
 const { pool, query } = require('../db');
 const { authenticate, staff } = require('../auth');
+const { audit } = require('../audit');
 const Paystack = require('paystack');
 // ✅ nodemailer removed - switching to Brevo HTTP API
 
@@ -40,9 +41,29 @@ router.get('/', async (req, res) => {
           m.house_number`,
       [year, month, type]
     );
+    // Active households with no bill for this period yet. A silent gap is
+    // exactly how a household "disappears" from the monthly table (e.g. it
+    // was marked moved-out when the period was generated, and reactivating
+    // later does not back-fill). Surface them for one-click repair.
+    const { rows: missing } = await query(
+      `SELECT m.id, m.house_number, m.household_name, m.monthly_due
+         FROM members m
+        WHERE m.active = true
+          AND NOT EXISTS (
+                SELECT 1 FROM contributions c
+                 WHERE c.member_id = m.id
+                   AND c.type = $3
+                   AND c.period_year = $1
+                   AND c.period_month = $2)
+        ORDER BY CAST(regexp_replace(m.house_number, '[^0-9]', '', 'g') AS INTEGER),
+                 m.house_number`,
+      [year, month, type]
+    );
+
     res.json({
       month, year, type,
       contributions: rows.map((r) => ({ ...r, status: statusOf(r) })),
+      missing: missing.map((m) => ({ ...m, monthly_due: parseFloat(m.monthly_due) || 0 })),
     });
   } catch (err) {
     console.error('GET contributions error:', err);
@@ -98,13 +119,58 @@ router.post('/generate', staff, async (req, res) => {
       [type, year, month, Number(amount) || 0]
     );
     
+    // Households marked moved-out at generation time receive no bill, and a
+    // period activates only once — report the skip so it is never silent.
+    const { rows: skipped } = await query(
+      `SELECT house_number, household_name FROM members
+        WHERE active = false
+        ORDER BY CAST(regexp_replace(house_number, '[^0-9]', '', 'g') AS INTEGER), house_number`
+    );
     console.log(`✅ Generated ${generated} bills for ${type} ${month}/${year}`);
-    res.json({ generated });
+    res.json({ generated, skipped });
   } catch (err) {
     console.error('❌ Generate bills failed:', err);
     if (err.message.includes('invalid input value for enum')) {
       return res.status(400).json({ error: `Type '${type}' not allowed.` });
     }
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST ensure-bill: create ONE missing bill for an ACTIVE household.
+// Repair path for the gap case: a period generated while the household was
+// marked moved-out never received its bill (generate only bills active
+// households, and a period activates once), so reactivating later leaves a
+// hole in the monthly table. Idempotent via the period unique constraint.
+router.post('/ensure-bill', staff, async (req, res) => {
+  const { member_id, year, month, type = 'monthly', amount } = req.body || {};
+  const y = +year, mo = +month;
+  if (!member_id || !(mo >= 1 && mo <= 12) || !(y >= 2000 && y <= 2100)) {
+    return res.status(400).json({ error: 'member_id, year and month (1-12) are required' });
+  }
+  try {
+    const { rows } = await query(
+      'SELECT id, household_name, house_number, active FROM members WHERE id = $1',
+      [member_id]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Household not found' });
+    if (!rows[0].active) {
+      return res.status(409).json({ error: 'Household is marked moved out; reactivate it before creating bills.' });
+    }
+    const ins = await query(
+      `INSERT INTO contributions (member_id, type, period_year, period_month, amount_due, amount_paid)
+       SELECT $1, $2, $3, $4, CASE WHEN $5 > 0 THEN $5 ELSE monthly_due END, 0
+         FROM members WHERE id = $1
+       ON CONFLICT (member_id, type, period_year, period_month) DO NOTHING
+       RETURNING id`,
+      [member_id, type, y, mo, Number(amount) || 0]
+    );
+    if (!ins.rows.length) return res.json({ existing: true });
+    await audit(req.user.id, 'BILL_CREATED_MANUAL', 'contributions', ins.rows[0].id, null,
+      { member_id, type, period_year: y, period_month: mo, household: rows[0].household_name });
+    res.json({ created: true, id: ins.rows[0].id });
+  } catch (err) {
+    console.error('ensure-bill error:', err);
     res.status(500).json({ error: err.message });
   }
 });

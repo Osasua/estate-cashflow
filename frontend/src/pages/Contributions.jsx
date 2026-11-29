@@ -31,6 +31,7 @@ export default function Contributions() {
   const [contributions, setContributions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [missing, setMissing] = useState([]);
   
   // Payment Modal State
   const [payingContribution, setPayingContribution] = useState(null);
@@ -95,11 +96,13 @@ export default function Contributions() {
       const res = await api(`/contributions?${queryParams}`);
       const data = res.contributions || [];
       setContributions(data);
+      setMissing(res.missing || []);
     } catch (err) {
       console.error('Load error:', err);
       setMessage('❌ Failed to load: ' + err.message);
       setTimeout(() => setMessage(''), 5000);
       setContributions([]);
+      setMissing([]);
     } finally {
       setLoading(false);
     }
@@ -113,7 +116,7 @@ export default function Contributions() {
     }
     
     try {
-      await api('/contributions/generate', {
+      const gen = await api('/contributions/generate', {
         method: 'POST',
         body: {
           month: parseInt(form.month),
@@ -122,7 +125,32 @@ export default function Contributions() {
           amount: form.customAmount ? parseFloat(form.customAmount) : undefined
         }
       });
-      setMessage(isMonthly ? '✅ Monthly bills generated' : `✅ ${activeTab} activated for ${form.month}/${form.year}`);
+      // Moved-out households get no bill; say so loudly instead of letting
+      // them vanish from the period silently.
+      const skippedNames = (gen.skipped || [])
+        .map((s) => `House ${s.house_number} ${s.household_name}`).join(', ');
+      setMessage((isMonthly ? '✅ Monthly bills generated' : `✅ ${activeTab} activated for ${form.month}/${form.year}`)
+        + (skippedNames ? ` — no bill for moved-out: ${skippedNames}` : ''));
+      setTimeout(() => setMessage(''), 6000);
+      await loadContributions();
+    } catch (err) {
+      setMessage('❌ ' + err.message);
+      setTimeout(() => setMessage(''), 3000);
+    }
+  };
+
+  const handleCreateMissingBill = async (memberId) => {
+    try {
+      await api('/contributions/ensure-bill', {
+        method: 'POST',
+        body: {
+          member_id: memberId,
+          year: parseInt(form.year),
+          month: parseInt(form.month),
+          type: currentType
+        }
+      });
+      setMessage('✅ Missing bill created');
       setTimeout(() => setMessage(''), 3000);
       await loadContributions();
     } catch (err) {
@@ -340,6 +368,22 @@ export default function Contributions() {
 
       {message && (
         <div style={{ background: message.includes('✅') ? '#ecfdf5' : message.includes('⚠️') ? '#fffbeb' : '#fff1f2', border: `1px solid ${message.includes('✅') ? '#a7f3d0' : message.includes('⚠️') ? '#fde68a' : '#fecdd3'}`, borderRadius: '8px', padding: '12px', marginBottom: '20px', color: message.includes('✅') ? '#065f46' : message.includes('⚠️') ? '#92400e' : '#991b1b' }}>{message}</div>
+      )}
+
+      {missing.length > 0 && (
+        <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '12px', marginBottom: '20px', color: '#92400e' }}>
+          <strong>Active households with no bill for {MONTHS[parseInt(form.month) - 1]} {form.year}:</strong>{' '}
+          {missing.map((m) => (
+            <span key={m.id} style={{ marginRight: 16, whiteSpace: 'nowrap' }}>
+              House {m.house_number} {m.household_name}{' '}
+              <button
+                onClick={() => handleCreateMissingBill(m.id)}
+                style={{ padding: '4px 10px', border: '1px solid #f59e0b', background: '#fff', borderRadius: 6, cursor: 'pointer', color: '#92400e', fontWeight: 600 }}>
+                Create bill
+              </button>
+            </span>
+          ))}
+        </div>
       )}
 
       <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e5e7eb', marginBottom: '24px' }}>
