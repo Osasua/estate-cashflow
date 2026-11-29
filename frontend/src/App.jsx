@@ -25,6 +25,7 @@ import Statement from './pages/Statement';
 import Maintenance from './pages/Maintenance';
 import FerranoPages from './pages/FerranoPages';
 import GateAccess from './pages/GateAccess';
+import VideoManual from './pages/VideoManual';
 import Tour from './components/Tour';
 
 
@@ -94,6 +95,7 @@ function Layout({ children }) {
     ] },
     { key: 'account', label: 'Account', show: true, items: [
       { to: '/profile', label: 'My Profile', tour: 'nav-profile' },
+      { to: '/video-manual', label: 'Video manual' },
     ] },
   ];
 
@@ -225,6 +227,7 @@ function AppRoutes() {
       <Route path="/minutes" element={page(<RoleGate roles={RESIDENT_PAGES}><Minutes /></RoleGate>)} />
       <Route path="/board" element={page(<RoleGate roles={RESIDENT_PAGES}><Board /></RoleGate>)} />
       <Route path="/chat" element={page(<RoleGate roles={RESIDENT_PAGES}><Chat /></RoleGate>)} />
+      <Route path="/video-manual" element={page(<VideoManual />)} />
     </Routes>
   );
 }

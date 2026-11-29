@@ -56,6 +56,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;  // no third-party caching
   if (url.pathname.startsWith('/api/')) return;     // money data: network only
+  if (url.pathname.startsWith('/videos/')) return;  // media streams: never cache
 
   if (req.mode === 'navigate') {
     e.respondWith(
