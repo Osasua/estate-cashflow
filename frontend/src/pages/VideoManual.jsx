@@ -5,9 +5,14 @@ import { useAuth } from '../auth';
  * In-portal video manual: the narrated walkthroughs of every menu item,
  * per role, produced as MP4s and served from /videos/ (frontend/public/videos).
  *
- * Each card plays inline with the native player (preload="metadata" so five
+ * Each card plays inline with the native player (preload="metadata" so the
  * videos do not start downloading at once). If a file has not been uploaded
  * yet, the card says so plainly instead of showing a broken player.
+ *
+ * Only the films published for the SIGNED-IN ROLE are listed: a resident
+ * never sees staff films, and each officer sees only the desks they run.
+ * (The files themselves are public URLs; this page simply does not advertise
+ * films that do not apply to the viewer.)
  *
  * The service worker never caches /videos/* (see sw.js), so re-uploading a
  * corrected video reaches everyone immediately and phones do not spend their
@@ -99,29 +104,27 @@ function VideoCard({ video }) {
 
 export default function VideoManual() {
   const { user } = useAuth();
+  // Only the films published for the signed-in role: a resident never sees
+  // staff films, and each officer sees only the desks they actually run.
   const mine = VIDEOS.filter((v) => v.roles.includes(user?.role));
-  const others = VIDEOS.filter((v) => !v.roles.includes(user?.role));
 
   return (
     <div style={{ maxWidth: 900, margin: '0 auto', padding: '32px 24px' }}>
       <h1 style={{ margin: '0 0 8px', fontSize: '1.9rem', fontWeight: 700, color: '#111827' }}>Video manual</h1>
       <p style={{ margin: '0 0 24px', color: '#6b7280', fontSize: '1rem', lineHeight: 1.6 }}>
         Short narrated films that walk every menu item on your screen and tell you what to do on each.
-        Start with the film for your role; the others are here whenever you need to understand a colleague's side of the portal.
+        The films listed here are the ones published for your role.
       </p>
+
+      {mine.length === 0 && (
+        <div style={{ padding: 16, border: '1px dashed #c7d2fe', background: '#eef2ff', borderRadius: 12, color: '#3730a3', fontSize: '.9rem' }}>
+          No film has been published for your role yet. Ask the administrator if you believe this is a mistake.
+        </div>
+      )}
 
       <div style={{ display: 'grid', gap: 20 }}>
         {mine.map((v) => <VideoCard key={v.file} video={v} />)}
       </div>
-
-      {others.length > 0 && (
-        <>
-          <h2 style={{ margin: '32px 0 12px', fontSize: '1.2rem', color: '#374151' }}>Other roles</h2>
-          <div style={{ display: 'grid', gap: 20 }}>
-            {others.map((v) => <VideoCard key={v.file} video={v} />)}
-          </div>
-        </>
-      )}
     </div>
   );
 }
