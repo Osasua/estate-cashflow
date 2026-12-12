@@ -175,6 +175,46 @@ router.post('/ensure-bill', staff, async (req, res) => {
   }
 });
 
+// POST deactivate: undo a mistaken OCCASIONAL activation (float, projects,
+// end-of-year, welfare). Deletes the period's bills — but ONLY while nothing
+// has been paid against them: once money is recorded the period is financial
+// history and must be corrected by editing, never by deletion. Monthly bills
+// are never deletable through this path. Audited.
+router.post('/deactivate', staff, async (req, res) => {
+  const { type, year, month } = req.body || {};
+  const y = +year, mo = +month;
+  if (!type || !(mo >= 1 && mo <= 12) || !(y >= 2000 && y <= 2100)) {
+    return res.status(400).json({ error: 'type, year and month (1-12) are required' });
+  }
+  if (type === 'monthly') {
+    return res.status(400).json({ error: 'Monthly bills cannot be deactivated; edit individual contributions instead.' });
+  }
+  try {
+    const { rows: paid } = await query(
+      `SELECT COUNT(*)::int AS n FROM contributions c
+        WHERE c.type = $1 AND c.period_year = $2 AND c.period_month = $3
+          AND (c.amount_paid > 0
+               OR EXISTS (SELECT 1 FROM payments p WHERE p.contribution_id = c.id))`,
+      [type, y, mo]
+    );
+    if ((paid[0]?.n || 0) > 0) {
+      return res.status(409).json({
+        error: 'Payments are recorded against this period. Deactivation would destroy financial history; edit or delete the individual payments instead.',
+      });
+    }
+    const del = await query(
+      'DELETE FROM contributions WHERE type = $1 AND period_year = $2 AND period_month = $3',
+      [type, y, mo]
+    );
+    await audit(req.user.id, 'PERIOD_DEACTIVATED', 'contributions', null, null,
+      { type, period_year: y, period_month: mo, bills_removed: del.rowCount });
+    res.json({ deleted: del.rowCount });
+  } catch (err) {
+    console.error('deactivate error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // PUT edit contribution (WITH CARRY FORWARD LOGIC)
 router.put('/:id', staff, async (req, res) => {
   try {

@@ -159,6 +159,23 @@ export default function Contributions() {
     }
   };
 
+  const handleDeactivatePeriod = async () => {
+    const label = `${activeTab} ${MONTHS[parseInt(form.month) - 1]} ${form.year}`;
+    if (!window.confirm(`Deactivate ${label}? This deletes every bill in the period and is only allowed while no payment has been recorded against them.`)) return;
+    try {
+      const res = await api('/contributions/deactivate', {
+        method: 'POST',
+        body: { type: currentType, year: parseInt(form.year), month: parseInt(form.month) }
+      });
+      setMessage(`✅ ${label} deactivated (${res.deleted} bills removed)`);
+      setTimeout(() => setMessage(''), 5000);
+      await loadContributions();
+    } catch (err) {
+      setMessage('❌ ' + err.message);
+      setTimeout(() => setMessage(''), 5000);
+    }
+  };
+
   const handleEdit = (contribution) => {
     setEditForm({
       amount: contribution.amount_due || '',
@@ -425,6 +442,23 @@ export default function Contributions() {
           >
             {isActivated && !isMonthly ? `✓ ${activeTab} Activated` : (isMonthly ? 'Generate Monthly Bills' : `Activate ${activeTab}`)}
           </button>
+          {!isMonthly && isActivated && (
+            <button
+              onClick={handleDeactivatePeriod}
+              title="Deletes this period's bills. Only possible while no payment has been recorded against them."
+              style={{
+                padding: '10px 20px',
+                background: '#fff',
+                color: '#991b1b',
+                border: '1px solid #fca5a5',
+                borderRadius: '6px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Deactivate {activeTab}
+            </button>
+          )}
           <button
             onClick={handleExportCSV}
             disabled={!contributions.length}
