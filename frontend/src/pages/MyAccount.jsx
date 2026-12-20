@@ -451,8 +451,8 @@ export default function MyAccount() {
                   nameKey="name"
                   cx="45%"
                   cy="50%"
-                  innerRadius={75}
-                  outerRadius={110}
+                  innerRadius="47%"
+                  outerRadius="69%"
                   paddingAngle={3}
                 >
                   {statusDonut.map((d, i) => <Cell key={i} fill={d.color} />)}
@@ -487,8 +487,8 @@ export default function MyAccount() {
                   nameKey="type"
                   cx="45%"
                   cy="50%"
-                  innerRadius={75}
-                  outerRadius={110}
+                  innerRadius="47%"
+                  outerRadius="69%"
                   paddingAngle={3}
                 >
                   {contributions_by_type.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}

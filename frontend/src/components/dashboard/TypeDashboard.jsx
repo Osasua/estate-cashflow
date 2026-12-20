@@ -157,8 +157,8 @@ export default function TypeDashboard({ data, typeKey, typeLabel }) {
                   nameKey="name"
                   cx="45%"
                   cy="50%"
-                  innerRadius={75}
-                  outerRadius={110}
+                  innerRadius="47%"
+                  outerRadius="69%"
                   paddingAngle={3}
                 >
                   {categories.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}

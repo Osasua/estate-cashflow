@@ -234,8 +234,8 @@ export default function OccasionDashboard({ data, typeKey, typeLabel }) {
                   nameKey="name"
                   cx="42%"
                   cy="50%"
-                  innerRadius={70}
-                  outerRadius={105}
+                  innerRadius="44%"
+                  outerRadius="66%"
                   paddingAngle={3}
                 >
                   {categories.map((c, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
@@ -244,12 +244,13 @@ export default function OccasionDashboard({ data, typeKey, typeLabel }) {
                 <Legend
                   layout="vertical"
                   align="right"
-                  formatter={percentLegend(categories, 'total')}
                   verticalAlign="middle"
                   wrapperStyle={{ fontSize: 12, fontWeight: '500' }}
-                  formatter={(value, entry) => {
+                  formatter={(value, entry, index) => {
                     const item = categories.find((c) => c.name === value);
-                    return `${value} — ${naira(item ? item.total : 0)}`;
+                    const total = categories.reduce((s2, c) => s2 + (Number(c.total) || 0), 0);
+                    const pct = total > 0 && item ? ((Number(item.total) || 0) / total) * 100 : 0;
+                    return `${value} — ${naira(item ? item.total : 0)} · ${pct.toFixed(0)}%`;
                   }}
                 />
               </PieChart>
@@ -317,8 +318,8 @@ export default function OccasionDashboard({ data, typeKey, typeLabel }) {
                   nameKey="name"
                   cx="45%"
                   cy="50%"
-                  innerRadius={75}
-                  outerRadius={110}
+                  innerRadius="47%"
+                  outerRadius="69%"
                   paddingAngle={3}
                 >
                   {donut.map((d, i) => <Cell key={i} fill={d.color} />)}

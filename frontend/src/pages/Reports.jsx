@@ -576,8 +576,8 @@ export default function Reports() {
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={60}
-                      outerRadius={90}
+                      innerRadius="40%"
+                      outerRadius="60%"
                       paddingAngle={2}
                       // ✅ FIX: Removed inline labels to prevent overlap
                     >
