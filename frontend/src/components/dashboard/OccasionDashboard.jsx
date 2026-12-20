@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
   Legend, PieChart, Pie, Cell, ComposedChart, Line,
@@ -73,6 +73,10 @@ const td = (align) => ({
  * End of Year / Welfare). These funds raise money in one or few drives per
  * year and then spend it across many months, so a monthly window says nothing.
  *
+ * The payload is fetched and CACHED by the parent Dashboard (one fetch per
+ * tab per visit, warmed in the background), so switching to this tab — even
+ * repeatedly — renders instantly instead of re-hitting the API each time.
+ *
  * Everything here is organised around the fund's WHOLE CYCLE:
  *  - KPIs: raised, latest drive, spent to date, and the fund's true balance
  *    (manual opening + raised - spent) — the same figure Reports shows.
@@ -82,30 +86,11 @@ const td = (align) => ({
  *  - A month-by-month statement table and an activations table with
  *    per-household drill-down.
  */
-export default function OccasionDashboard({ typeKey, typeLabel }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const [selected, setSelected] = useState(null);
+export default function OccasionDashboard({ data, typeKey, typeLabel }) {
+  const [selected, setSelected] = useState(data?.totals?.latest || null);
   const [expanded, setExpanded] = useState(null);
   const [rows, setRows] = useState(null);
   const [loadingRows, setLoadingRows] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    setData(null); setError(''); setSelected(null); setExpanded(null); setRows(null);
-    api(`/dashboard/occasions?type=${encodeURIComponent(typeKey)}`)
-      .then((d) => {
-        if (!alive) return;
-        if (d?.scope?.type !== typeKey) {
-          setError('Scoped data for this tab is not available yet. The backend needs the "/dashboard/occasions" update (see docs/BACKEND_CONTRACT.md).');
-          return;
-        }
-        setData(d);
-        setSelected(d?.totals?.latest || null);
-      })
-      .catch((e) => { if (alive) setError(e.message); });
-    return () => { alive = false; };
-  }, [typeKey]);
 
   const loadHouseholds = async (period) => {
     if (expanded === period) { setExpanded(null); setRows(null); return; }
@@ -124,18 +109,9 @@ export default function OccasionDashboard({ typeKey, typeLabel }) {
     }
   };
 
-  if (error) {
-    return (
-      <div style={{ padding: '40px', color: '#ef4444', textAlign: 'center' }}>
-        <h2>Error Loading {typeLabel} Analytics</h2>
-        <p>{error}</p>
-      </div>
-    );
-  }
-
-  if (!data) {
-    return <div style={{ padding: '40px', color: '#6b7280', textAlign: 'center' }}>Loading {typeLabel} analytics…</div>;
-  }
+  // The parent gates rendering on its per-visit cache, so data is present by
+  // the time this component mounts; guard anyway for standalone use.
+  if (!data) return null;
 
   const { totals, occasions, monthly = [], categories = [] } = data;
 

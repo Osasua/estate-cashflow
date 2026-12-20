@@ -60,30 +60,30 @@ function TabbedDashboard() {
 
   const isOccasion = OCCASION_FUNDS.includes(tab);
 
+  // One fetch policy for every tab: overview and type tabs hit /dashboard,
+  // occasion tabs hit /dashboard/occasions. Promises are cached per visit so
+  // switching back is instant; failures are dropped so a retry can happen.
+  const warm = (key) => {
+    const cache = cacheRef.current;
+    if (cache.has(key)) return;
+    const promise = key === 'overview'
+      ? api('/dashboard')
+      : OCCASION_FUNDS.includes(key)
+        ? api(`/dashboard/occasions?type=${encodeURIComponent(key)}`)
+        : api(`/dashboard?type=${encodeURIComponent(key)}`);
+    promise.catch(() => cache.delete(key));
+    cache.set(key, promise);
+  };
+
   useEffect(() => {
     let alive = true;
     setData(null);
     setDataTab(null);
     setError('');
 
-    // Occasion tabs fetch their own analytics; no /dashboard payload needed
-    if (OCCASION_FUNDS.includes(tab)) {
-      setData({ occasion: true });
-      setDataTab(tab);
-      return;
-    }
+    warm(tab);
 
-    const cache = cacheRef.current;
-    if (!cache.has(tab)) {
-      const promise = tab === 'overview'
-        ? api('/dashboard')
-        : api(`/dashboard?type=${encodeURIComponent(tab)}`);
-      // Never cache failures: drop the entry so a retry can happen
-      promise.catch(() => cache.delete(tab));
-      cache.set(tab, promise);
-    }
-
-    cache.get(tab)
+    cacheRef.current.get(tab)
       .then((d) => {
         if (!alive) return;
         // Safety guard: a backend that doesn't know ?type= would return the
@@ -102,6 +102,17 @@ function TabbedDashboard() {
 
     return () => { alive = false; };
   }, [tab]);
+
+  // Background warm-up: once the visible tab has landed, quietly fetch the
+  // tabs the user is most likely to click next so even a FIRST click feels
+  // cached. Staggered so the database sees one small query batch at a time.
+  useEffect(() => {
+    const order = ['monthly', ...OCCASION_FUNDS].filter((k) => k !== tab);
+    const timers = order.map((k, i) => setTimeout(() => warm(k), 1200 + i * 600));
+    return () => timers.forEach((t) => clearTimeout(t));
+    // mount-only: the warm list is decided from the tab we opened on
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const changeTab = (key) => {
     if (key === tab) return;
@@ -154,7 +165,7 @@ function TabbedDashboard() {
       </div>
 
       {isOccasion
-        ? <OccasionDashboard typeKey={tab} typeLabel={TAB_LABEL[tab]} />
+        ? <OccasionDashboard data={data} typeKey={tab} typeLabel={TAB_LABEL[tab]} />
         : tab === 'overview'
           ? <OverviewDashboard data={data} />
           : <TypeDashboard data={data} typeKey={tab} typeLabel={TAB_LABEL[tab]} />}
