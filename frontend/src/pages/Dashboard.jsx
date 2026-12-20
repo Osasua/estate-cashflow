@@ -48,6 +48,13 @@ function TabbedDashboard() {
   const tab = TAB_LABEL[requested] ? requested : DEFAULT_TAB;
 
   const [data, setData] = useState(null);
+  // Which tab the current `data` belongs to. React renders once with the NEW
+  // tab but the OLD data before this effect resets state; occasion tabs store
+  // a placeholder payload ({ occasion: true }) that would crash the
+  // kpis-driven Overview/Type dashboards in that frame. Rendering is therefore
+  // gated on dataTab === tab (skeleton otherwise), which also prevents a
+  // one-frame flash of another tab's numbers.
+  const [dataTab, setDataTab] = useState(null);
   const [error, setError] = useState('');
   const cacheRef = useRef(new Map());
 
@@ -56,11 +63,13 @@ function TabbedDashboard() {
   useEffect(() => {
     let alive = true;
     setData(null);
+    setDataTab(null);
     setError('');
 
     // Occasion tabs fetch their own analytics; no /dashboard payload needed
     if (OCCASION_FUNDS.includes(tab)) {
       setData({ occasion: true });
+      setDataTab(tab);
       return;
     }
 
@@ -87,6 +96,7 @@ function TabbedDashboard() {
           return;
         }
         setData(d);
+        setDataTab(tab);
       })
       .catch((e) => { if (alive) setError(e.message); });
 
@@ -113,7 +123,7 @@ function TabbedDashboard() {
     );
   }
 
-  if (!data) {
+  if (!data || dataTab !== tab) {
     return (
       <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '32px 24px' }}>
         <Skeleton height="40px" width="300px" style={{ marginBottom: '24px' }} />

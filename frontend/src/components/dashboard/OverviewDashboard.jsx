@@ -20,7 +20,7 @@ export default function OverviewDashboard({ data }) {
   const [monthBreakdown, setMonthBreakdown] = useState(null);
   const [loadingBreakdown, setLoadingBreakdown] = useState(false);
 
-  const { kpis, daily, weekly, categories, trend } = data;
+  const { kpis = {}, daily = [], weekly = [], categories = [], trend = [] } = data;
   const funds = (data.funds || []).map((f) => ({ ...f, name: FUND_LABEL[f.key] || f.key }));
   const collectionRate = kpis.month_due > 0 ? ((kpis.month_in / kpis.month_due) * 100).toFixed(1) : 0;
 

@@ -47,7 +47,7 @@ export default function TypeDashboard({ data, typeKey, typeLabel }) {
   const [rows, setRows] = useState(null);
   const [loadingRows, setLoadingRows] = useState(false);
 
-  const { kpis, daily, weekly, categories, trend } = data;
+  const { kpis = {}, daily = [], weekly = [], categories = [], trend = [] } = data;
   const collectionRate = kpis.month_due > 0 ? ((kpis.month_in / kpis.month_due) * 100).toFixed(1) : 0;
   const hasAllTime = kpis.type_all_time_collected != null;
   const allTimeCollected = hasAllTime
