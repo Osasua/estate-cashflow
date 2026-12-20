@@ -8,6 +8,7 @@ import {
   PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import Skeleton from '../components/Skeleton';
+import { percentLegend } from '../components/dashboard/shared';
 import Tabs from '../components/Tabs';
 
 const COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#a855f7', '#64748b', '#84cc16', '#ec4899', '#14b8a6'];
@@ -453,13 +454,11 @@ export default function MyAccount() {
                   innerRadius={75}
                   outerRadius={110}
                   paddingAngle={3}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
                 >
                   {statusDonut.map((d, i) => <Cell key={i} fill={d.color} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
-                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }} />
+                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }} formatter={percentLegend(statusDonut, 'value')} />
               </PieChart>
             </ResponsiveContainer>
           ) : (

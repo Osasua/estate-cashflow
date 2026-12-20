@@ -7,7 +7,7 @@ import { api } from '../../api';
 import { naira } from '../../format';
 import {
   COLORS, formatMonthName, KPICard, ChartPanel, CustomTooltip, kFormatter,
-  FUND_LABEL,
+  FUND_LABEL, percentLegend,
 } from './shared';
 
 /**
@@ -131,13 +131,11 @@ export default function OverviewDashboard({ data }) {
                   innerRadius={75}
                   outerRadius={110}
                   paddingAngle={3}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
                 >
                   {categories.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
-                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }} />
+                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }}  formatter={percentLegend(categories, 'total')} />
               </PieChart>
             </ResponsiveContainer>
           ) : (
@@ -373,13 +371,11 @@ export default function OverviewDashboard({ data }) {
                   innerRadius={75}
                   outerRadius={110}
                   paddingAngle={3}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
                 >
                   {funds.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
-                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }} />
+                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }}  formatter={percentLegend(funds, 'total')} />
               </PieChart>
             </ResponsiveContainer>
           ) : (

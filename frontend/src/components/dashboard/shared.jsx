@@ -200,3 +200,16 @@ export function CustomTooltip({ active, payload, label }) {
 }
 
 export const kFormatter = (v) => v >= 1000 ? `₦${(v / 1000).toFixed(0)}k` : `₦${v}`;
+
+// Legend formatter that appends each slice's share, e.g. "Repairs · 19%".
+// Percentages live in the legend (flow layout, cannot collide) instead of
+// outer pie labels, which recharts positions without collision avoidance —
+// those ran off the container and across the legend on narrow panels.
+export function percentLegend(data, dataKey) {
+  const total = (data || []).reduce((s, d) => s + (Number(d[dataKey]) || 0), 0);
+  return (value, entry, index) => {
+    const d = (data || [])[index] || {};
+    const pct = total > 0 ? ((Number(d[dataKey]) || 0) / total) * 100 : 0;
+    return `${value} · ${pct.toFixed(0)}%`;
+  };
+}

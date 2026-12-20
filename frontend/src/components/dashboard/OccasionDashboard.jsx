@@ -7,7 +7,7 @@ import { api } from '../../api';
 import { naira } from '../../format';
 import {
   formatMonthName, contributionStatus, StatusPill,
-  KPICard, ChartPanel, CustomTooltip, kFormatter, COLORS,
+  KPICard, ChartPanel, CustomTooltip, kFormatter, COLORS, percentLegend,
 } from './shared';
 
 const STATUS_COLORS = { paid: '#22c55e', partial: '#f59e0b', pending: '#ef4444' };
@@ -237,8 +237,6 @@ export default function OccasionDashboard({ data, typeKey, typeLabel }) {
                   innerRadius={70}
                   outerRadius={105}
                   paddingAngle={3}
-                  label={({ name, percent }) => `${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
                 >
                   {categories.map((c, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Pie>
@@ -246,6 +244,7 @@ export default function OccasionDashboard({ data, typeKey, typeLabel }) {
                 <Legend
                   layout="vertical"
                   align="right"
+                  formatter={percentLegend(categories, 'total')}
                   verticalAlign="middle"
                   wrapperStyle={{ fontSize: 12, fontWeight: '500' }}
                   formatter={(value, entry) => {
@@ -321,13 +320,11 @@ export default function OccasionDashboard({ data, typeKey, typeLabel }) {
                   innerRadius={75}
                   outerRadius={110}
                   paddingAngle={3}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
                 >
                   {donut.map((d, i) => <Cell key={i} fill={d.color} />)}
                 </Pie>
                 <Tooltip content={<CountTooltip />} />
-                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }} />
+                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }}  formatter={percentLegend(donut, 'value')} />
               </PieChart>
             </ResponsiveContainer>
           ) : (

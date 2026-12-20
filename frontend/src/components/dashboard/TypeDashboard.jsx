@@ -7,7 +7,7 @@ import { api } from '../../api';
 import { naira } from '../../format';
 import {
   COLORS, formatMonthName, contributionStatus, StatusPill,
-  KPICard, ChartPanel, CustomTooltip, kFormatter,
+  KPICard, ChartPanel, CustomTooltip, kFormatter, percentLegend,
 } from './shared';
 
 const th = (align) => ({
@@ -160,13 +160,11 @@ export default function TypeDashboard({ data, typeKey, typeLabel }) {
                   innerRadius={75}
                   outerRadius={110}
                   paddingAngle={3}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
                 >
                   {categories.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
-                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }} />
+                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }}  formatter={percentLegend(categories, 'total')} />
               </PieChart>
             </ResponsiveContainer>
           ) : (

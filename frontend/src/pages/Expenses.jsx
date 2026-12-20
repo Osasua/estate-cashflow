@@ -7,7 +7,7 @@ import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
   PieChart, Pie, Cell, Legend,
 } from 'recharts';
-import { KPICard, ChartPanel, CustomTooltip, COLORS as DASH_COLORS } from '../components/dashboard/shared';
+import { KPICard, ChartPanel, CustomTooltip, COLORS as DASH_COLORS, percentLegend } from '../components/dashboard/shared';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -450,13 +450,11 @@ export default function Expenses() {
                   innerRadius={75}
                   outerRadius={110}
                   paddingAngle={3}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
                 >
                   {catData.map((_, i) => <Cell key={i} fill={DASH_COLORS[i % DASH_COLORS.length]} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
-                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }} />
+                <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, fontWeight: '500' }}  formatter={percentLegend(catData, 'total')} />
               </PieChart>
             </ResponsiveContainer>
           ) : (
