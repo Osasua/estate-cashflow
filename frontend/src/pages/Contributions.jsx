@@ -343,7 +343,10 @@ export default function Contributions() {
     }
   };
 
-  if (loading) return <div style={{ padding: '40px' }}><Skeleton height="40px" width="300px" /></div>;
+  // Skeleton only on the FIRST load of a view. On later refetches (month,
+  // year or fund switches) the page — tabs, filters and the previous rows —
+  // stays mounted and merely dims, so controls never vanish mid-interaction.
+  if (loading && contributions.length === 0) return <div style={{ padding: '40px' }}><Skeleton height="40px" width="300px" /></div>;
 
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -530,7 +533,7 @@ export default function Contributions() {
             </p>
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', opacity: loading ? 0.55 : 1, transition: 'opacity .15s' }}>
             <thead>
               <tr style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '0.75rem', color: '#6b7280' }}>HOUSE</th>

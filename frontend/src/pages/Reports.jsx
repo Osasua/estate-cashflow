@@ -94,6 +94,13 @@ export default function Reports() {
   const [error, setError] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  // The date pickers edit DRAFTS; the report refetches only when the user
+  // commits them with "Apply dates" (or Enter). A native date input fires a
+  // change event on every segment click (day, month, year), so refetching on
+  // each change both hammered the API and unmounted the picker mid-selection.
+  const [draftStart, setDraftStart] = useState('');
+  const [draftEnd, setDraftEnd] = useState('');
+  const [dateHint, setDateHint] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedFund, setSelectedFund] = useState('');
   const [showOpeningBalanceForm, setShowOpeningBalanceForm] = useState(false);
@@ -171,11 +178,24 @@ export default function Reports() {
     const lastDay = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()}`;
     setStartDate(firstDay);
     setEndDate(lastDay);
+    setDraftStart(firstDay);
+    setDraftEnd(lastDay);
   }, []);
 
   useEffect(() => {
     if (startDate && endDate) loadData();
   }, [startDate, endDate, selectedCategory, selectedFund]);
+
+  // Commit the drafted date range. Validates first; an invalid range shows a
+  // hint and fetches nothing.
+  const applyDates = () => {
+    if (!draftStart || !draftEnd) { setDateHint('Both dates are required.'); return; }
+    if (draftStart > draftEnd) { setDateHint('Start date must be on or before the end date.'); return; }
+    setDateHint('');
+    setStartDate(draftStart);
+    setEndDate(draftEnd);
+  };
+  const datesPending = draftStart !== startDate || draftEnd !== endDate;
 
   const loadData = async () => {
     setLoading(true);
@@ -226,8 +246,12 @@ export default function Reports() {
     return null;
   };
 
-  if (error) return <div style={{ padding: '40px', color: '#ef4444', textAlign: 'center' }}><h2>Error</h2><p>{error}</p></div>;
-  if (loading || !data) return <div style={{ padding: '40px' }}><Skeleton height="40px" width="300px" style={{ marginBottom: '24px' }} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>{[1,2,3,4].map(i => <Skeleton key={i} height="140px" width="100%" />)}</div></div>;
+  // Hard stops only before the FIRST successful load. While refetching, the
+  // previous report stays on screen (dimmed, with an "Updating report…" pill)
+  // and — critically — the filter card stays mounted, so a date picker can
+  // never vanish mid-selection the way an early return would cause.
+  if (error && !data) return <div style={{ padding: '40px', color: '#ef4444', textAlign: 'center' }}><h2>Error</h2><p>{error}</p></div>;
+  if (!data) return <div style={{ padding: '40px' }}><Skeleton height="40px" width="300px" style={{ marginBottom: '24px' }} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>{[1,2,3,4].map(i => <Skeleton key={i} height="140px" width="100%" />)}</div></div>;
 
   const { kpis, expense_breakdown, daily_trend, top_expenses, categories, filters } = data;
 
@@ -261,8 +285,9 @@ export default function Reports() {
             <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.8rem', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Start Date</label>
             <input
               type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              value={draftStart}
+              onChange={(e) => setDraftStart(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') applyDates(); }}
               style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '0.9rem', boxSizing: 'border-box' }}
             />
           </div>
@@ -270,8 +295,9 @@ export default function Reports() {
             <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.8rem', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>End Date</label>
             <input
               type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              value={draftEnd}
+              onChange={(e) => setDraftEnd(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') applyDates(); }}
               style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '0.9rem', boxSizing: 'border-box' }}
             />
           </div>
@@ -301,11 +327,38 @@ export default function Reports() {
               ))}
             </select>
           </div>
+          <div>
+            <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.8rem', fontWeight: '600', color: 'transparent', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Apply</label>
+            <button
+              onClick={applyDates}
+              disabled={!datesPending}
+              title={datesPending ? 'Load the report for the drafted date range' : 'Change a date above to enable'}
+              style={{
+                width: '100%', padding: '10px 12px', borderRadius: '8px', fontSize: '0.9rem', fontWeight: '600',
+                border: 'none', cursor: datesPending ? 'pointer' : 'not-allowed',
+                background: datesPending ? '#6366f1' : '#e5e7eb', color: datesPending ? '#fff' : '#9ca3af',
+              }}
+            >
+              {datesPending ? 'Apply dates' : 'Dates applied'}
+            </button>
+            {dateHint && <div style={{ marginTop: '6px', fontSize: '0.78rem', color: '#ef4444' }}>{dateHint}</div>}
+          </div>
         </div>
       </div>
 
+      {error && (
+        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', fontSize: '0.9rem' }}>
+          {error}
+        </div>
+      )}
+      {loading && data && (
+        <div style={{ display: 'inline-block', background: '#eef2ff', color: '#4338ca', borderRadius: '999px', padding: '4px 14px', fontSize: '0.8rem', fontWeight: '600', marginBottom: '16px' }}>
+          Updating report…
+        </div>
+      )}
+
       {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', marginBottom: '32px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', marginBottom: '32px', opacity: loading ? 0.55 : 1, transition: 'opacity .15s' }}>
        <KPICard
   title="Opening Balance"
   value={naira(kpis.opening_balance)}
